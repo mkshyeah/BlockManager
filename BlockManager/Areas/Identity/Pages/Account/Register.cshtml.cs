@@ -7,6 +7,8 @@ using BlockManager.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BlockManager.Areas.Identity.Pages.Account
 {
@@ -54,12 +56,23 @@ namespace BlockManager.Areas.Identity.Pages.Account
 
             var user = new ApplicationUser
             {
-                UserName = Input.Email,
+                UserName = Guid.NewGuid().ToString(),
                 Email = Input.Email,
                 Name = Input.Name
             };
 
-            var result = await userManager.CreateAsync(user, Input.Password);
+            IdentityResult result;
+            
+            try
+            {
+                result = await userManager.CreateAsync(user, Input.Password);
+            }
+            catch (DbUpdateException ex) when(ex.InnerException is PostgresException{SqlState: "23505"})
+            {
+                ModelState.AddModelError("Input.Email", "Email already exists.");
+                return Page();
+            }
+            
 
             if (result.Succeeded)
             {
